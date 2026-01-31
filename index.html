@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 视频创作者 · 防亏本报价计算器</title>
+  
+  <style>
+    /* --- 0. 全局重置 & 硬核字体 --- */
+    :root {
+      --bg-dark: #030712;
+      --card-bg: rgba(15, 23, 42, 0.85);
+      --primary: #06b6d4;  /* 青色 */
+      --accent: #f59e0b;   /* 橙金 */
+      --secondary: #8b5cf6; /* 紫色 */
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+    
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: "Microsoft YaHei", "Heiti SC", "SimHei", sans-serif;
+      font-weight: 700;
+      line-height: 1.5;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    /* --- 1. 动态背景 --- */
+    .cyber-bg-layer {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -10;
+      background: radial-gradient(circle at 15% 50%, rgba(6, 182, 212, 0.15), transparent 40%),
+                  radial-gradient(circle at 85% 30%, rgba(139, 92, 246, 0.15), transparent 40%);
+      pointer-events: none;
+    }
+    .cyber-grid {
+      position: fixed; inset: 0; z-index: -9; pointer-events: none;
+      background-image: 
+        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: radial-gradient(circle at center, black 40%, transparent 80%);
+      transform: perspective(500px) rotateX(10deg) scale(1.5);
+      opacity: 0.6;
+    }
+
+    /* --- 2. 布局 --- */
+    .container {
+      max-width: 1200px; margin: 0 auto; padding: 40px 20px;
+    }
+    .layout-grid {
+      display: grid; grid-template-columns: 1fr; gap: 30px;
+    }
+    @media (min-width: 1024px) {
+      .layout-grid { grid-template-columns: 7fr 5fr; }
+    }
+
+    /* --- 3. 头部 --- */
+    header { text-align: center; margin-bottom: 50px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 16px; border-radius: 2px;
+      border: 1px solid var(--primary);
+      background: rgba(6, 182, 212, 0.1);
+      color: var(--primary); font-size: 12px; letter-spacing: 2px; 
+      margin-bottom: 20px;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.2);
+    }
+    .dot { width: 6px; height: 6px; background: var(--primary); }
+    
+    h1 {
+      font-size: clamp(2rem, 5vw, 3.5rem); 
+      font-weight: 900;
+      background: linear-gradient(to right, #fff, #a5f3fc);
+      -webkit-background-clip: text; color: transparent;
+      margin-bottom: 15px;
+      text-transform: uppercase;
+      letter-spacing: -1px;
+      line-height: 1.3;
+      text-shadow: 0 0 20px rgba(6,182,212,0.4);
+    }
+    .subtitle { 
+      letter-spacing: 0.5em; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; 
+      border-top: 1px solid rgba(255,255,255,0.1); display: inline-block; padding-top: 10px;
+    }
+
+    /* --- 4. 机械风格卡片 --- */
+    .glass-card {
+      background: var(--card-bg);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-left: 4px solid var(--primary); 
+      border-radius: 4px; padding: 30px;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      margin-bottom: 24px; position: relative; transition: all 0.3s;
+    }
+    .glass-card:hover { border-color: rgba(255, 255, 255, 0.2); box-shadow: 0 20px 50px rgba(6, 182, 212, 0.1); }
+    
+    .card-blue { border-left-color: var(--primary); }
+    .card-purple { border-left-color: var(--secondary); }
+    .card-gold { border-left-color: var(--accent); }
+
+    .card-header { display: flex; align-items: center; gap: 15px; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; }
+    .icon-box { font-size: 1.5rem; }
+    .card-title h3 { font-size: 1.2rem; color: #fff; font-weight: 900; letter-spacing: 1px; }
+    .card-title p { font-size: 0.7rem; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; font-weight: 400; }
+
+    /* --- 5. 输入框 --- */
+    .input-group { margin-bottom: 20px; }
+    .input-label { display: block; font-size: 0.8rem; color: var(--text-muted); font-weight: 700; margin-bottom: 8px; letter-spacing: 1px; }
+    .input-wrapper { position: relative; display: flex; align-items: center; }
+    .unit-badge { 
+      position: absolute; right: 10px; font-size: 0.75rem; color: #000; background: var(--primary); 
+      padding: 2px 6px; border-radius: 2px; font-weight: 900;
+    }
+    input[type="number"] {
+      width: 100%; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 4px; padding: 12px 15px; color: #fff; font-size: 1.2rem; 
+      font-family: Consolas, Monaco, "Courier New", monospace; font-weight: bold; transition: 0.3s;
+    }
+    input[type="number"]:focus { border-color: var(--primary); box-shadow: 0 0 15px rgba(6, 182, 212, 0.2); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+    /* --- 6. 工具列表 --- */
+    .tool-item {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 4px; padding: 16px; margin-bottom: 12px; cursor: pointer; transition: 0.2s;
+    }
+    .tool-item.active { border-color: var(--primary); background: rgba(6, 182, 212, 0.05); }
+    .tool-left { display: flex; align-items: center; gap: 15px; }
+    .checkbox {
+      width: 22px; height: 22px; border-radius: 2px; border: 2px solid #666;
+      display: flex; align-items: center; justify-content: center; transition: 0.2s;
+    }
+    .tool-item.active .checkbox { background: var(--primary); border-color: var(--primary); box-shadow: 0 0 10px rgba(6,182,212,0.4); }
+    .checkbox::after { content: '✔'; font-size: 14px; color: #000; font-weight: 900; opacity: 0; }
+    .tool-item.active .checkbox::after { opacity: 1; }
+    .tool-name { font-size: 1rem; font-weight: 900; color: #fff; }
+    .tool-desc { font-size: 0.75rem; color: var(--text-muted); font-weight: 400; margin-top: 2px; }
+    .tool-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    .price-input-wrapper { position: relative; width: 100px; }
+    .tool-unit { font-size: 0.7rem; color: var(--text-muted); text-align: right; }
+    .price-input { 
+      width: 100% !important; padding: 4px 8px !important; font-size: 1rem !important; 
+      text-align: right; height: auto; border-color: rgba(255,255,255,0.1);
+    }
+
+    /* --- 7. 滑块 --- */
+    .range-group { margin-bottom: 30px; }
+    .range-header { display: flex; justify-content: space-between; margin-bottom: 5px; align-items: flex-end; }
+    .range-val { font-size: 1.4rem; font-weight: 900; font-family: monospace; }
+    .range-desc { font-size: 0.7rem; color: #666; margin-top: 8px; font-weight: 400; }
+    
+    input[type="range"] {
+      -webkit-appearance: none; width: 100%; background: transparent; cursor: pointer; margin-top: 8px;
+    }
+    /* 轨道样式修复 */
+    input[type="range"]::-webkit-slider-runnable-track {
+      width: 100%; height: 6px; 
+      background: rgba(255, 255, 255, 0.25); 
+      border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; height: 20px; width: 20px; border-radius: 2px; 
+      background: var(--accent); margin-top: -8px; box-shadow: 0 0 10px var(--accent); border: 2px solid #fff;
+    }
+    input[type="range"]::-moz-range-track {
+      width: 100%; height: 6px; background: rgba(255, 255, 255, 0.25); border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    /* --- 8. 仪表盘 --- */
+    .dashboard-sticky { position: sticky; top: 30px; }
+    .dash-card {
+      background: #080a0f; border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 4px; padding: 30px; position: relative; overflow: hidden;
+      box-shadow: 0 30px 60px rgba(0,0,0,0.8);
+    }
+    .dash-card::before {
+      content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 6px;
+      background: repeating-linear-gradient(45deg, var(--primary), var(--primary) 10px, #000 10px, #000 20px);
+    }
+    .stat-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255,255,255,0.03); border-radius: 4px; padding: 15px; margin-bottom: 15px;
+      border-left: 3px solid #333;
+    }
+    .stat-title { font-size: 0.75rem; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; font-weight: 900; display: block; }
+    .stat-num { font-size: 1.5rem; font-weight: 900; font-family: monospace; color: #fff; }
+    .stat-sub { font-size: 0.7rem; color: #555; margin-top: 4px; font-weight: 400; }
+    
+    .final-quote { margin-top: 30px; text-align: center; padding-top: 25px; border-top: 2px dashed rgba(255,255,255,0.1); }
+    .big-num {
+      font-size: 4.5rem; font-weight: 900; line-height: 1; color: var(--accent);
+      text-shadow: 0 0 30px rgba(245, 158, 11, 0.3); margin: 15px 0;
+      font-family: sans-serif; letter-spacing: -3px;
+    }
+    
+    .btn-main {
+      width: 100%; background: var(--primary);
+      color: #000; border: none; padding: 18px; border-radius: 4px;
+      font-weight: 900; letter-spacing: 2px; text-transform: uppercase;
+      cursor: pointer; transition: 0.3s; margin-top: 25px;
+      box-shadow: 0 5px 15px rgba(6,182,212,0.3);
+    }
+    .btn-main:hover { background: #22d3ee; transform: translateY(-2px); }
+    
+    .preview-box {
+      margin-top: 20px; padding: 15px; background: rgba(0,0,0,0.4);
+      border-radius: 4px; border: 1px solid rgba(255,255,255,0.05);
+      font-size: 0.75rem; color: #888; white-space: pre-wrap;
+      font-family: monospace; border-left: 2px solid var(--primary);
+    }
+    .warning-text { color: var(--secondary); font-size: 0.7rem; font-weight: 900; animation: pulse 1s infinite; display: none; margin-left: 10px; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+    /* --- 9. 底部创作者栏 (工业风微型版) --- */
+    .creator-footer {
+      margin-top: 60px; padding: 30px 20px;
+      background: rgba(0,0,0,0.6);
+      border-top: 1px solid rgba(255,255,255,0.1);
+      text-align: center;
+    }
+    .creator-title { 
+      font-size: 0.8rem; color: #666; letter-spacing: 3px; margin-bottom: 20px; 
+      text-transform: uppercase; font-weight: 900; opacity: 0.7;
+    }
+    .social-links { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+    
+    .social-btn {
+      padding: 6px 12px;
+      text-decoration: none; font-size: 0.7rem; font-weight: 700;
+      border-radius: 3px; 
+      transition: all 0.2s; display: flex; align-items: center; gap: 6px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      background: transparent; 
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #94a3b8;
+    }
+    .social-btn svg { width: 12px; height: 12px; fill: currentColor; }
+    .social-btn:hover { border-color: rgba(255,255,255,0.5); color: #fff; transform: translateY(-1px); }
+    
+    .btn-bili:hover { color: #23ade5; border-color: #23ade5; box-shadow: 0 0 10px rgba(35,173,229,0.2); }
+    .btn-douyin:hover { color: #fff; border-color: #fff; box-shadow: 0 0 10px rgba(255,255,255,0.2); }
+    .btn-xhs:hover { color: #ff2442; border-color: #ff2442; box-shadow: 0 0 10px rgba(255, 36, 66, 0.2); }
+    .btn-wechat:hover { color: #07c160; border-color: #07c160; box-shadow: 0 0 10px rgba(7, 193, 96, 0.2); }
+
+  </style>
+</head>
+<body>
+
+  <div class="cyber-bg-layer"></div>
+  <div class="cyber-grid"></div>
+
+  <div class="container">
+    <header>
+      <div class="badge">
+        <span class="dot"></span> SYSTEM ONLINE
+      </div>
+      <h1>
+        AI 视频创作者<br>
+        防亏本报价计算器
+      </h1>
+      <div class="subtitle">赛博工业 · 商业计算中台</div>
+    </header>
+
+    <div class="layout-grid">
+      <div class="left-col">
+        
+        <div class="glass-card card-blue">
+          <div class="card-header">
+            <div class="icon-box">⚙️</div>
+            <div class="card-title">
+              <h3>基础参数设定</h3>
+              <p>Project Basic Config</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="input-group" style="grid-column: span 2;">
+              <label class="input-label">目标视频时长</label>
+              <div class="input-wrapper">
+                <input type="number" id="duration" value="30" oninput="calculate()">
+                <div class="unit-badge">秒 (Sec)</div>
+              </div>
+            </div>
+            <div class="input-group">
+              <label class="input-label">期望日薪</label>
+              <div class="input-wrapper">
+                <input type="number" id="dailyRate" value="1500" oninput="calculate()">
+                <div class="unit-badge">元 (CNY)</div>
+              </div>
+            </div>
+            <div class="input-group">
+              <label class="input-label">预计制作耗时</label>
+              <div class="input-wrapper">
+                <input type="number" id="workHours" value="32" oninput="calculate()">
+                <div class="unit-badge">小时 (Hrs)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card card-purple">
+          <div class="card-header">
+            <div class="icon-box">🚀</div>
+            <div class="card-title">
+              <h3>AI 军火库成本</h3>
+              <p>Tool Costs & Tokens</p>
+            </div>
+          </div>
+
+          <div id="tool-mj" class="tool-item active" onclick="toggleTool('mj')">
+            <div class="tool-left">
+              <div class="checkbox"></div>
+              <div>
+                <div class="tool-name">Midjourney (底图)</div>
+                <div class="tool-desc">用于分镜与关键帧生成</div>
+              </div>
+            </div>
+            <div class="tool-right" onclick="event.stopPropagation()">
+              <div class="price-input-wrapper">
+                <input type="number" id="p-mj" value="1.5" class="price-input" oninput="calculate()">
+              </div>
+              <div class="tool-unit">元 / 张</div>
+            </div>
+          </div>
+
+          <div id="tool-video" class="tool-item active" onclick="toggleTool('video')">
+            <div class="tool-left">
+              <div class="checkbox"></div>
+              <div>
+                <div class="tool-name">Runway/Kling (视频)</div>
+                <div class="tool-desc">视频生成硬算力成本</div>
+              </div>
+            </div>
+            <div class="tool-right" onclick="event.stopPropagation()">
+              <div class="price-input-wrapper">
+                <input type="number" id="p-video" value="7.5" class="price-input" oninput="calculate()">
+              </div>
+              <div class="tool-unit">元 / 秒</div>
+            </div>
+          </div>
+
+          <div id="tool-audio" class="tool-item active" onclick="toggleTool('audio')">
+            <div class="tool-left">
+              <div class="checkbox"></div>
+              <div>
+                <div class="tool-name">ElevenLabs (配音)</div>
+                <div class="tool-desc">AI 语音合成</div>
+              </div>
+            </div>
+            <div class="tool-right" onclick="event.stopPropagation()">
+              <div class="price-input-wrapper">
+                <input type="number" id="p-audio" value="0.5" class="price-input" oninput="calculate()">
+              </div>
+              <div class="tool-unit">元 / 秒</div>
+            </div>
+          </div>
+
+          <div id="tool-gpt" class="tool-item active" onclick="toggleTool('gpt')">
+            <div class="tool-left">
+              <div class="checkbox"></div>
+              <div>
+                <div class="tool-name">脚本策划 (GPT)</div>
+                <div class="tool-desc">文案拆解与分镜</div>
+              </div>
+            </div>
+            <div class="tool-right" onclick="event.stopPropagation()">
+              <div class="price-input-wrapper">
+                <input type="number" id="p-gpt" value="5.0" class="price-input" oninput="calculate()">
+              </div>
+              <div class="tool-unit">元 / 次</div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="glass-card card-gold">
+          <div class="card-header">
+            <div class="icon-box">⚡️</div>
+            <div class="card-title">
+              <h3>风险与利润控制</h3>
+              <p>Risk & Profit Margin</p>
+            </div>
+          </div>
+
+          <div class="range-group">
+            <div class="range-header">
+              <span class="input-label">废片率 / 抽卡系数</span>
+              <span class="range-val" style="color:var(--secondary)" id="show-reroll">30x</span>
+            </div>
+            <input type="range" id="rerollRate" min="10" max="200" step="5" value="30" oninput="calculate()">
+            <div class="range-desc">说明：设置 30x 代表每生成 30 次，才选出 1 个可用镜头</div>
+          </div>
+
+          <div class="grid-2">
+            <div class="range-group">
+              <div class="range-header">
+                <span class="input-label">难搞指数</span>
+                <span class="range-val" style="color:var(--accent)" id="show-client">1.2</span>
+              </div>
+              <input type="range" id="clientFactor" min="1.0" max="3.0" step="0.1" value="1.2" oninput="calculate()">
+              <div class="range-desc">1.0 为天使客户，2.0 为甲方爸爸</div>
+            </div>
+            <div class="range-group">
+              <div class="range-header">
+                <span class="input-label">期望利润率</span>
+                <span class="range-val" style="color:#22c55e" id="show-profit">30%</span>
+              </div>
+              <input type="range" id="profitMargin" min="0.01" max="1.0" step="0.01" value="0.3" oninput="calculate()">
+              <div class="range-desc">建议预留 30% 以上溢价空间</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="right-col">
+        <div class="dashboard-sticky">
+          <div class="dash-card">
+            
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px;">
+              <div>
+                <h3 style="color:#fff; font-weight:900; font-size:1.4rem;">报价仪表盘</h3>
+                <p style="color:#666; font-size:0.7rem; letter-spacing:2px; margin-top:5px;">QUOTE DASHBOARD</p>
+              </div>
+              <div style="width:12px; height:12px; background:#22c55e; border-radius:50%; box-shadow:0 0 10px #22c55e;"></div>
+            </div>
+
+            <div class="stat-row">
+              <div>
+                <span class="stat-title">硬成本 (Burn Rate) <span id="warn-loss" class="warning-text">⚠️ 亏本警告</span></span>
+                <div class="stat-sub">支付给 AI 公司的算力费</div>
+              </div>
+              <div class="stat-num" style="color:#94a3b8;" id="res-hard">¥ 0</div>
+            </div>
+
+            <div class="stat-row">
+              <div>
+                <span class="stat-title">人工价值 (Time Value)</span>
+                <div class="stat-sub">创意与剪辑费用</div>
+              </div>
+              <div class="stat-num" style="color:var(--secondary);" id="res-labor">¥ 0</div>
+            </div>
+
+            <div class="final-quote">
+              <span class="stat-title" style="color:var(--primary); font-size:0.9rem;">建议最终报价</span>
+              <div class="big-num"><span id="res-total">0</span></div>
+              <span class="stat-title">TOTAL QUOTE</span>
+            </div>
+
+            <button class="btn-main" onclick="copyResult()">
+              一键复制报价单
+            </button>
+
+            <div class="preview-box" id="pitch-text">计算中...</div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="creator-footer">
+      <div class="creator-title">Designed by AI Creator · 拍片大导野</div>
+      
+      <div class="social-links">
+        <a href="https://space.bilibili.com/176472011" target="_blank" class="social-btn btn-bili">
+          <svg viewBox="0 0 24 24"><path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.758v6.844c-.054 1.51-.578 2.769-1.574 3.773-.995 1.004-2.249 1.524-3.758 1.56H5.334c-1.51-.054-2.769-.578-3.773-1.574-1.004-.995-1.524-2.249-1.56-3.758V9.985c.054-1.51.578-2.769 1.574-3.773.995-1.004 2.249-1.524 3.758-1.56h.854l-2.04-2.315a.592.592 0 0 1 .04-.84l.651-.574a.592.592 0 0 1 .84.04L8.322 4.09h7.355l2.64-3.034a.592.592 0 0 1 .84-.04l.651.574a.592.592 0 0 1 .04.84l-2.035 2.223Z"/></svg>
+          Bilibili
+        </a>
+
+        <a href="https://v.douyin.com/tLCJtFwuTts/" target="_blank" class="social-btn btn-douyin">
+          <svg viewBox="0 0 24 24"><path d="M17.75 4.09l-2.53 1.94l.91 3.01c.38 1.27.75 2.53 1.12 3.81c.52 1.76.79 3.59.79 5.43c0 2.62-1.55 4.93-3.95 5.96c-2.4.99-5.18.29-6.91-1.74L2.25 19.5l1.9-2.29l2.75-3.32l-2.08-2.61l-2.08-2.61l2.08-2.61l2.08-2.61l2.08-2.61l2.08-2.61l2.75 3.32l1.9 2.29l4.93-2.99c.12-.07.26-.11.4-.11s.28.04.4.11l2.53 1.54l-1.05-3.52z"/></svg>
+          抖音主页
+        </a>
+
+        <a href="https://www.xiaohongshu.com/user/profile/5d0095d5000000001702ccfc" target="_blank" class="social-btn btn-xhs">
+          <svg viewBox="0 0 24 24"><path d="M19.05 4.91c-1.27-1.35-4.52-2.12-6.52-2.12-3.17 0-6.22 1.97-6.22 5.59 0 2.1 1.76 4.2 3.82 4.2.77 0 1.52-.27 2.12-.67l.1-.07c-.12.87-.55 3.3-1.6 5.37-.9 1.8-2.25 2.87-4.05 3.12-1.37.2-2.62-.22-3.45-1.07-.72-.75-1.07-1.8-1.07-3.2 0-3.6 2.52-7.1 6.32-8.82.52-.25.47-1.02-.1-1.12C4.1 5.91.5 9.76.5 14.51c0 2.15.65 3.92 1.92 5.25 1.35 1.4 3.42 2.05 5.82 1.75 3.02-.37 5.2-2.3 6.6-5.07 1.4-2.8 1.92-6.2 1.92-6.2s1.42 1.35 2.95 1.35c2.47 0 4.1-2.1 4.1-5.17 0-3.1-2.2-6.52-4.75-6.52z"/></svg>
+          小红书
+        </a>
+
+        <a href="javascript:void(0)" onclick="copyWechat()" class="social-btn btn-wechat">
+          <svg viewBox="0 0 24 24"><path d="M7 14.5c-4.14 0-7.5-3.13-7.5-7S2.86.5 7 .5s7.5 3.13 7.5 7c0 .6-.07 1.18-.2 1.74 2.65.92 4.7 3.3 4.7 6.26 0 1.28-.4 2.47-1.07 3.5l.67 2.1-2.25-1.22c-1.03.62-2.25 1.02-3.55 1.02-3.87 0-7-2.9-7-6.5 0-.17.02-.33.05-.5C6.1 14.3 6.54 14.5 7 14.5zm10.5 2.5c0 .55-.45 1-1 1s-1-.45-1-1 .45-1 1-1 1 .45 1 1zm-4 0c0 .55-.45 1-1 1s-1-.45-1-1 .45-1 1-1 1 .45 1 1zM9.5 6c0-.83-.67-1.5-1.5-1.5S6.5 5.17 6.5 6 7.17 7.5 8 7.5 9.5 6.83 9.5 6zm-5 0c0-.83-.67-1.5-1.5-1.5S1.5 5.17 1.5 6 2.17 7.5 3 7.5 4.5 6.83 4.5 6z"/></svg>
+          公众号
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // --- 纯原生JS逻辑 ---
+    
+    // 公众号ID已填入
+    const WECHAT_ID = "拍片大导野"; 
+
+    const tools = { mj: true, video: true, audio: true, gpt: true };
+
+    function getVal(id) { return parseFloat(document.getElementById(id).value) || 0; }
+    function setTxt(id, txt) { document.getElementById(id).innerText = txt; }
+    function format(num) { return Math.round(num).toLocaleString('en-US'); }
+
+    function toggleTool(key) {
+      tools[key] = !tools[key];
+      const el = document.getElementById('tool-' + key);
+      if (tools[key]) el.classList.add('active');
+      else el.classList.remove('active');
+      calculate();
+    }
+
+    function calculate() {
+      // 获取输入
+      const duration = getVal('duration');
+      const dailyRate = getVal('dailyRate');
+      const workHours = getVal('workHours');
+      const rerollRate = getVal('rerollRate');
+      const clientFactor = getVal('clientFactor');
+      const profitMargin = getVal('profitMargin');
+
+      // 更新滑块显示
+      setTxt('show-reroll', rerollRate + 'x');
+      setTxt('show-client', clientFactor);
+      setTxt('show-profit', Math.round(profitMargin * 100) + '%');
+
+      // 获取单价
+      const pMj = getVal('p-mj');
+      const pVideo = getVal('p-video');
+      const pAudio = getVal('p-audio');
+      const pGpt = getVal('p-gpt');
+
+      // 计算硬成本
+      let hard = 0;
+      if (tools.video) hard += duration * pVideo * rerollRate;
+      if (tools.audio) hard += duration * pAudio * Math.max(1, rerollRate * 0.2);
+      if (tools.mj) hard += (duration / 5) * pMj * rerollRate;
+      if (tools.gpt) hard += pGpt;
+
+      // 计算人工
+      const labor = (dailyRate / 8) * workHours;
+
+      // 计算总价
+      const total = (hard + labor) * clientFactor * (1 + profitMargin);
+
+      // 渲染结果
+      setTxt('res-hard', '¥ ' + format(hard));
+      setTxt('res-labor', '¥ ' + format(labor));
+      setTxt('res-total', format(total)); // 纯数字，无符号
+
+      // 亏本警告
+      const warnEl = document.getElementById('warn-loss');
+      if (total < hard) warnEl.style.display = 'inline';
+      else warnEl.style.display = 'none';
+
+      // 生成话术
+      const pitch = `【项目报价单】AI 视频全流程制作
+--------------------------------
+🎥 项目规格：${duration}秒 高精度视频定制
+⚡️ 制作周期：约 ${(workHours/8).toFixed(1)} 个工作日
+🛠 服务包含：创意脚本 / 4K生成 / 配音 / 剪辑
+--------------------------------
+💰 综合报价：¥${format(total)}
+(含多模态算力消耗及商业授权)`;
+
+      setTxt('pitch-text', pitch);
+    }
+
+    function copyResult() {
+      copyToClip(document.getElementById('pitch-text').innerText);
+      alert('✅ 报价话术已复制！\n\n可直接粘贴发给客户。');
+    }
+
+    function copyWechat() {
+      copyToClip(WECHAT_ID);
+      alert(`✅ 公众号 ID [${WECHAT_ID}] 已复制！\n\n请打开微信 -> 搜索 -> 粘贴关注`);
+    }
+
+    // 通用复制函数
+    function copyToClip(str) {
+      const el = document.createElement('textarea');
+      el.value = str;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+    }
+
+    // 初始化运行
+    window.onload = function() {
+      calculate();
+    }
+  </script>
+</body>
+</html>
